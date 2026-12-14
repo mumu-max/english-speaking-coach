@@ -492,7 +492,7 @@ function listen(stateEl,btn,onFinal){
     return;
   }
   if(!Ctor){show("这个浏览器不支持语音识别。建议用 Chrome 或 Safari 打开；现在可以先打字练习，朗读不受影响。",true);return;}
-  var session={btn:btn||null,cancelled:false,timer:null,rec:null};
+  var session={btn:btn||null,cancelled:false,timer:null,rec:null,bestText:"",silenceTimer:null};
   activeMicSession=session;
   var origLabel=null,labelEl=null;
   if(btn){
@@ -514,18 +514,29 @@ function listen(stateEl,btn,onFinal){
   }
   function finish(){
     if(session.timer){clearTimeout(session.timer);session.timer=null;}
+    if(session.silenceTimer){clearTimeout(session.silenceTimer);session.silenceTimer=null;}
     if(activeMicSession===session)activeMicSession=null;
     if(activeRec===session.rec)activeRec=null;
     session.rec=null;restoreBtn();
   }
+  /* 有任何识别文本就交付打分/回复（final 优先，interim 兜底，iOS 常无 final） */
+  function deliver(text){
+    finish();stateEl.className="micstate";
+    try{onFinal(text);}
+    catch(e){show("听到你说的是："+text+"。但对比时出了点问题，再点一次试试。",true);}
+  }
   session.cancel=function(){
     session.cancelled=true;
     if(session.timer){clearTimeout(session.timer);session.timer=null;}
+    if(session.silenceTimer){clearTimeout(session.silenceTimer);session.silenceTimer=null;}
     var rec=session.rec;
-    finish();
-    show("已停止。再点麦克风就可以重新说。",false);
+    var heard=(session.bestText||"").trim();
     if(rec){try{rec.onresult=null;rec.onerror=null;rec.onend=null;rec.onstart=null;}catch(e){}
       try{rec.abort();}catch(e){try{rec.stop();}catch(e2){}}}
+    /* 说完点停止：已识别的文本照样打分，不丢弃 */
+    if(heard){deliver(heard);return;}
+    finish();
+    show("已停止。再点麦克风就可以重新说。",false);
   };
   var MAX_RETRY=2;
   function attempt(retryCount){
@@ -536,20 +547,35 @@ function listen(stateEl,btn,onFinal){
     var finalText="",errorCode="",ended=false;
     rec.onstart=function(){if(!session.cancelled)
       show("正在听…请说英语，说完停一下就好。",false);};
-    rec.onresult=function(e){var interim="";
-      for(var i=e.resultIndex;i<e.results.length;i++){var r=e.results[i];
-        if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;}
-      var t=(finalText+interim).trim();
-      if(t&&!session.cancelled)show("听到："+t,false);};
+    rec.onresult=function(e){
+      /* 每次从头拼全部结果，避免 final 重复累加；interim 也保存兜底 */
+      var fin="",interim="";
+      for(var i=0;i<e.results.length;i++){var r=e.results[i];
+        if(r.isFinal)fin+=r[0].transcript;else interim+=r[0].transcript;}
+      if(fin.trim())finalText=fin;
+      var t=(fin+interim).trim();
+      if(t){session.bestText=t;
+        if(!session.cancelled)show("听到："+t,false);
+        /* 说完停顿约 2.8 秒就主动收尾，iOS 不自动结束也能出打分 */
+        if(session.silenceTimer)clearTimeout(session.silenceTimer);
+        session.silenceTimer=setTimeout(function(){
+          session.silenceTimer=null;
+          if(!session.cancelled&&session.rec===rec&&!ended){
+            try{rec.stop();}catch(e2){
+              if(!ended&&rec.onend)rec.onend();}}
+        },2800);
+      }};
     rec.onerror=function(e){errorCode=(e&&e.error)||"unknown";};
     rec.onend=function(){
       if(ended)return;ended=true;
+      if(session.silenceTimer){clearTimeout(session.silenceTimer);session.silenceTimer=null;}
       try{rec.onresult=null;rec.onerror=null;rec.onend=null;rec.onstart=null;}catch(e){}
       if(activeRec===rec)activeRec=null;
       if(session.rec===rec)session.rec=null;
       if(session.cancelled)return;
-      var t=finalText.trim();
-      if(t){finish();stateEl.className="micstate";onFinal(t);return;}
+      /* final 优先，没有 final 用 interim 兜底；有文本就打分，不因 aborted/no-speech 丢弃 */
+      var t=finalText.trim()||(session.bestText||"").trim();
+      if(t){deliver(t);return;}
       /* aborted 且没听到内容：自动重试，最多 2 次，不报红 */
       if(errorCode==="aborted"&&retryCount<MAX_RETRY){
         show("正在重新打开麦克风…",false);
@@ -561,7 +587,7 @@ function listen(stateEl,btn,onFinal){
       finish();
       if(errorCode)show(MIC_ERRORS[errorCode]||
         ("识别出错了（"+errorCode+"）。请检查 Siri 是否开启、麦克风权限是否允许，不要同时播放声音；等几秒再点一次，或先打字练习。"),true);
-      else show("没听清刚才的话。再点麦克风，靠近一点慢慢说一次。",true);
+      else show("没听清，再试一次：点麦克风，靠近一点慢慢说。",true);
     };
     try{rec.start();}
     catch(err){
@@ -653,7 +679,7 @@ function renderStats(){
 }
 
 /* ============ 对话 ============ */
-var curScene=SCENES[0],chatHistory=[],followIdx=0,busy=false;
+var curScene=SCENES[0],chatHistory=[],followIdx=0,busy=false,pendingChatText="";
 function renderScenes(){
   document.getElementById("scene-grid").innerHTML=SCENES.map(function(s){
     return '<button class="scene'+(s.id===curScene.id?" sel":"")+'" data-id="'+s.id+'">'+
@@ -694,7 +720,8 @@ function startScene(scene){curScene=scene;chatHistory=[];followIdx=0;
 function updateAiMode(){
   document.getElementById("ai-mode").textContent=state.settings.geminiKey.trim()?
     "AI 陪练已接通":"离线陪练（设置里填 Key 后 AI 纠错更细）";}
-function sendChat(text){text=String(text||"").trim();if(!text||busy)return;
+function sendChat(text){text=String(text||"").trim();if(!text)return;
+  if(busy){pendingChatText=text;return;}
   busy=true;var sendBtn=document.getElementById("chat-send");
   sendBtn.disabled=true;sendBtn.textContent="对方正在想…";
   addMsg("me",text,"");
@@ -708,7 +735,9 @@ function sendChat(text){text=String(text||"").trim();if(!text||busy)return;
     if(res.hasMistake)addReview("mistake",scene.name,text,res.betterEn,res.correctionZh);
     saveVocab(scene.name,res.vocab);
     logPractice("chat");
-    if(state.settings.autoRead)speak(res.replyEn);}
+    if(state.settings.autoRead)speak(res.replyEn);
+    if(pendingChatText){var p=pendingChatText;pendingChatText="";
+      setTimeout(function(){sendChat(p);},50);}}
   function offline(){
     var c=offlineCorrect(text);
     var f=scene.followups[followIdx%scene.followups.length];followIdx++;
