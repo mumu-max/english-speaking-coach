@@ -202,7 +202,7 @@ details{margin-top:10px} summary{cursor:pointer;font-weight:700;padding:8px 0;mi
         </div>
       </div>
       <div class="micstate" id="mic-state" role="status"></div>
-      <p class="hint" style="margin-top:10px">点「说话」后浏览器会弹麦克风授权，点允许就能开口。如果在 Muse 里打开时麦克风被拦截、点它不弹窗，请把本页用手机浏览器打开（或添加到主屏幕），授权就会正常弹出。</p>
+      <p class="hint" style="margin-top:10px">点「说话」后浏览器会弹麦克风授权，点允许就能开口。如果在 Muse 里打开时麦克风被拦截、点它不弹窗，请把本页用手机浏览器打开，授权就会正常弹出。iPhone 请在 Safari 标签页里用麦克风。想加主屏幕图标：添加时关掉「以网页 App 打开 / Open as Web App」，只作书签图标；否则 iOS 网页 App 里语音识别被禁用，数据还和 Safari 分开，Key 和复习本不互通。Safari 语音识别还需要开启 Siri。</p>
     </div>
   </section>
 
@@ -291,11 +291,11 @@ details{margin-top:10px} summary{cursor:pointer;font-weight:700;padding:8px 0;mi
       </label>
       <div class="switch"><span><b>自动朗读</b><br><span class="hint">AI 回复后自动读出来</span></span>
         <input type="checkbox" id="auto-read"></div>
-      <label class="field" style="margin-top:16px"><span>英文音色（Home 风格）</span>
+      <label class="field" style="margin-top:16px"><span>对话朗读音色（跟读为 Home 声音）</span>
         <select id="voice-select"></select>
       </label>
       <button class="btn ghost small" id="voice-test">试听：Good morning! How are you today?</button>
-      <p class="hint" style="margin-top:10px">默认选浏览器里最接近 Home 的温柔英文女声。真正的 Home 克隆音色要在电脑上用本地模型生成，独立网页没法实时克隆任意新句子，所以朗读用设备音色；你可以在上面换成自己听着最顺耳的那个。</p>
+      <p class="hint" style="margin-top:10px">跟读练习的 54 句已用 Home 克隆声音预先录好，点「听一句」听到的就是 Home 的声音。对话陪练和「不会说」是即时生成的新句子，没法实时克隆，所以用设备音色朗读，默认选最接近 Home 的温柔英文女声，你可以在上面换成自己听着最顺耳的那个。</p>
     </div>
     <div class="card">
       <h2>AI 接口（Gemini）</h2>
@@ -312,6 +312,12 @@ details{margin-top:10px} summary{cursor:pointer;font-weight:700;padding:8px 0;mi
         <summary>Key 去哪申请？</summary>
         <p class="hint">打开 Google AI Studio（aistudio.google.com），用 Google 账号登录，点「Get API key」免费创建一个，复制过来粘贴即可。</p>
       </details>
+    </div>
+    <div class="card">
+      <h2>iPhone 使用说明</h2>
+      <p style="font-size:1.08rem;line-height:1.8">请在 <b>Safari 标签页</b>里打开本页用麦克风。</p>
+      <p style="font-size:1.08rem;line-height:1.8">添加主屏幕图标时，关掉<b>「以网页 App 打开 / Open as Web App」</b>，只作书签图标。否则 iOS 网页 App 里语音识别被禁用，存储还和 Safari 分开，Key 和复习本不互通。</p>
+      <p style="font-size:1.08rem;line-height:1.8">Safari 语音识别还需要<b>开启 Siri</b>。</p>
     </div>
   </section>
 </div>
@@ -450,11 +456,22 @@ function fillVoices(){var sel=document.getElementById("voice-select");var vs=eng
   sel.innerHTML=vs.length?vs.map(function(v){
     return '<option value="'+esc(v.name)+'"'+(cur&&v.name===cur.name?" selected":"")+">"+esc(v.name)+"（"+esc(v.lang)+"）</option>";
   }).join(""):'<option value="">这个浏览器没有英文音色</option>';}
+var homeAudio=null;
+function playShadow(item){if(!item)return;
+  if(homeAudio){try{homeAudio.pause();}catch(e){}}
+  if("speechSynthesis" in window)speechSynthesis.cancel();
+  if(!item.audio){speak(item.en);return;}
+  var a=new Audio(item.audio);homeAudio=a;
+  a.playbackRate=Math.max(0.6,Math.min(1.4,(state.settings.rate||0.85)/0.85));
+  var fell=false;
+  function fallback(){if(!fell){fell=true;speak(item.en);}}
+  a.onerror=fallback;
+  var pr=a.play();if(pr&&pr.catch)pr.catch(fallback);}
 if("speechSynthesis" in window)speechSynthesis.onvoiceschanged=fillVoices;
 
 /* ============ 语音识别 ============ */
 var MIC_ERRORS={
- "not-allowed":"麦克风被拒绝了（not-allowed）。如果是在 Muse 里打开，内嵌页面会拦截麦克风、连授权框都不弹——请用手机浏览器打开本页（或添加到主屏幕）再点说话；也可以先打字练习。",
+ "not-allowed":"麦克风被拒绝了（not-allowed）。如果是在 Muse 里打开，内嵌页面会拦截麦克风、连授权框都不弹——请用手机浏览器打开本页再点说话。iPhone 请在 Safari 标签页里用麦克风。想加主屏幕图标：添加时关掉「以网页 App 打开 / Open as Web App」，只作书签图标；否则 iOS 网页 App 里语音识别被禁用，数据还和 Safari 分开，Key 和复习本不互通。Safari 语音识别还需要开启 Siri。也可以先打字练习。",
  "service-not-allowed":"语音服务被拒绝了（service-not-allowed）。请允许麦克风权限后重试；也可以先打字练习。",
  "no-speech":"没听到声音（no-speech）。靠近一点，再点麦克风大声说一次。",
  "audio-capture":"找不到麦克风（audio-capture）。检查耳机或麦克风是否插好，再试一次。",
@@ -690,7 +707,7 @@ var shadowList=[],shadowIdx=0;
 function buildShadowList(sceneId){
   shadowList=[];
   SCENES.forEach(function(s){if(sceneId==="all"||s.id===sceneId)
-    s.shadow.forEach(function(x){shadowList.push({en:x[0],zh:x[1],level:x[2],scene:s.name});});});
+    s.shadow.forEach(function(x,i){shadowList.push({en:x[0],zh:x[1],level:x[2],scene:s.name,audio:"audio/s"+(SCENES.indexOf(s)+1)+"-"+(i+1)+".mp3"});});});
   shadowIdx=0;showShadow();}
 function showShadow(){var item=shadowList[shadowIdx];if(!item)return;
   document.getElementById("shadow-en").innerHTML=
@@ -818,7 +835,7 @@ function bindUI(){
     return '<option value="'+s.id+'">'+s.name+"</option>";}).join("");
   sel.onchange=function(){buildShadowList(sel.value);};
   document.getElementById("shadow-listen").onclick=function(){
-    if(shadowList[shadowIdx])speak(shadowList[shadowIdx].en);};
+    if(shadowList[shadowIdx])playShadow(shadowList[shadowIdx]);};
   document.getElementById("shadow-mic").onclick=function(){
     listen(document.getElementById("shadow-state"),null,gradeShadow);};
   document.getElementById("shadow-type-btn").onclick=function(){
