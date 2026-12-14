@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>英语口语陪练独立版</title>
+<style>
+:root{
+  --bg:#eef6f3; --card:#ffffff; --ink:#17332c; --muted:#5d7a71;
+  --teal:#0d7a66; --teal-dark:#095c4d; --coral:#ff7a59; --coral-dark:#e85d3d;
+  --amber:#f5a623; --green:#1d9e6c; --red:#d64545; --line:#d9e8e2;
+  --chip:#e3f2ec; --shadow:0 6px 24px rgba(13,90,74,.10);
+  --radius:18px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0d1f1a; --card:#17302a; --ink:#e8f4ef; --muted:#9dbcb2;
+    --teal:#2bb598; --teal-dark:#1d9e83; --chip:#1e4036; --line:#265045;
+    --shadow:0 6px 24px rgba(0,0,0,.35); }
+}
+*{box-sizing:border-box}
+html{font-size:17px}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px}
+.wrap{max-width:880px;margin:0 auto;padding:0 14px 110px}
+
+/* 头部 */
+.hero{background:linear-gradient(135deg,#0d7a66,#0a5c6e 70%);color:#fff;
+  padding:26px 18px 20px;border-radius:0 0 26px 26px;margin:0 -14px 16px;
+  box-shadow:var(--shadow)}
+.hero h1{margin:0 0 4px;font-size:1.55rem;letter-spacing:.02em}
+.hero p{margin:0;opacity:.88;font-size:.92rem}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+.stat{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);
+  border-radius:14px;padding:10px 6px;text-align:center}
+.stat b{display:block;font-size:1.35rem;line-height:1.1}
+.stat span{font-size:.78rem;opacity:.9}
+@media(max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+.banner{display:none;background:#fff4e0;color:#7a5200;border:1px solid #f0d08a;
+  border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:.92rem}
+@media (prefers-color-scheme: dark){.banner{background:#3a2f14;color:#f2d492;border-color:#6b571f}}
+.banner.show{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.banner button{background:var(--amber);color:#fff;border-radius:10px;padding:8px 14px;font-weight:700}
+
+/* 底部导航 */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);
+  border-top:1px solid var(--line);display:flex;justify-content:center;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+nav.tabs .inner{display:flex;width:100%;max-width:880px}
+nav.tabs button{flex:1;padding:9px 2px 7px;font-size:.82rem;color:var(--muted);
+  display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px}
+nav.tabs button svg{width:23px;height:23px}
+nav.tabs button.active{color:var(--teal);font-weight:700}
+
+section.page{display:none}
+section.page.active{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){section.page.active{animation:none}}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card h2{margin:0 0 10px;font-size:1.12rem}
+.card h3{margin:0 0 8px;font-size:1rem}
+.hint{color:var(--muted);font-size:.88rem;line-height:1.55}
+.en{font-family:Georgia,"Times New Roman",serif}
+
+/* 场景 */
+.scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:560px){.scenes{grid-template-columns:repeat(2,1fr)}}
+.scene{border:2px solid var(--line);border-radius:16px;padding:14px 10px;text-align:left;
+  background:var(--card);display:flex;flex-direction:column;gap:6px;min-height:96px}
+.scene .badge{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;
+  color:#fff;font-weight:800;font-size:1.05rem}
+.scene b{font-size:1rem}
+.scene span{font-size:.8rem;color:var(--muted)}
+.scene.sel{border-color:var(--teal);background:var(--chip)}
+
+/* 对话 */
+.chatlog{display:flex;flex-direction:column;gap:12px;max-height:52vh;overflow-y:auto;padding:4px 2px}
+.msg{max-width:88%;padding:12px 14px;border-radius:16px;line-height:1.55}
+.msg.partner{align-self:flex-start;background:var(--chip);border-bottom-left-radius:4px}
+.msg.me{align-self:flex-end;background:var(--teal);color:#fff;border-bottom-right-radius:4px}
+.msg .en{font-size:1.12rem}
+.msg .zh{font-size:.86rem;opacity:.85;margin-top:3px}
+.msg .speak{margin-top:6px;background:rgba(127,127,127,.16);border-radius:999px;
+  padding:5px 12px;font-size:.82rem;min-height:36px}
+.feedback{align-self:stretch;background:var(--card);border:1.5px dashed var(--amber);
+  border-radius:16px;padding:12px 14px;line-height:1.6;font-size:.94rem}
+.feedback .better{font-size:1.1rem;color:var(--teal-dark);font-weight:700}
+@media (prefers-color-scheme: dark){.feedback .better{color:var(--teal)}}
+.vocab{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.vocab span{background:var(--chip);border-radius:999px;padding:5px 12px;font-size:.86rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chips button{background:var(--chip);border-radius:999px;padding:8px 14px;font-size:.9rem;min-height:40px}
+.microw{display:flex;gap:10px;align-items:stretch;margin-top:12px}
+.micbtn{flex:0 0 76px;border-radius:18px;background:var(--coral);color:#fff;
+  font-weight:800;font-size:.95rem;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:2px;box-shadow:0 8px 20px rgba(255,122,89,.4)}
+.micbtn svg{width:28px;height:28px}
+.micbtn.listening{background:var(--red);animation:pulse 1.1s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@media (prefers-reduced-motion: reduce){.micbtn.listening{animation:none}}
+.textrow{flex:1;display:flex;flex-direction:column;gap:8px}
+input[type=text],input[type=password],textarea,select{
+  width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;
+  background:var(--card);min-height:48px}
+.btn{background:var(--teal);color:#fff;border-radius:14px;padding:12px 18px;font-weight:700}
+.btn:active{background:var(--teal-dark)}
+.btn.ghost{background:var(--chip);color:var(--ink)}
+.btn.coral{background:var(--coral)}
+.btn.small{padding:8px 14px;min-height:40px;font-size:.9rem}
+.btn:disabled{opacity:.55;cursor:wait}
+.micstate{margin-top:10px;font-size:.92rem;line-height:1.55;display:none;
+  border-radius:12px;padding:10px 12px;background:var(--chip)}
+.micstate.show{display:block}
+.micstate.err{background:#fde8e8;color:#8c2b2b}
+@media (prefers-color-scheme: dark){.micstate.err{background:#402222;color:#f3b8b8}}
+
+/* 跟读 */
+.shadow-en{font-size:1.45rem;line-height:1.7;text-align:center;padding:8px 4px}
+.shadow-en .w{padding:1px 3px;border-radius:6px}
+.shadow-en .w.ok{background:#d8f3e4;color:#0d6b44;font-weight:700}
+.shadow-en .w.bad{background:#fde0e0;color:#a12c2c;font-weight:700}
+@media (prefers-color-scheme: dark){
+  .shadow-en .w.ok{background:#17452f;color:#7fe3b2}
+  .shadow-en .w.bad{background:#4a2323;color:#ffaaaa}}
+.score{font-size:2.2rem;font-weight:800;text-align:center;color:var(--teal)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row .grow{flex:1}
+.seg{display:flex;background:var(--chip);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;border-radius:10px;padding:10px 4px;font-weight:600;color:var(--muted)}
+.seg button.sel{background:var(--card);color:var(--teal);box-shadow:var(--shadow)}
+
+/* 复习 */
+.review-item{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.review-item.learned{opacity:.55}
+.review-item .title{font-size:1.08rem;font-weight:700;line-height:1.5}
+.review-item .meta{font-size:.8rem;color:var(--muted);margin-top:2px}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.76rem;font-weight:700;color:#fff}
+.tag.mistake{background:var(--red)} .tag.vocab{background:var(--amber)} .tag.phrase{background:var(--teal)}
+.empty{text-align:center;color:var(--muted);padding:26px 10px;line-height:1.7}
+
+/* 设置 */
+label.field{display:block;margin-bottom:16px}
+label.field>span{display:block;font-weight:700;margin-bottom:8px}
+input[type=range]{width:100%;height:44px;accent-color:var(--teal)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 0;border-bottom:1px solid var(--line)}
+.switch input{width:52px;height:30px;accent-color:var(--teal);flex:0 0 auto}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:92px;z-index:40;
+  background:var(--ink);color:var(--bg);padding:11px 20px;border-radius:999px;
+  font-size:.92rem;opacity:0;pointer-events:none;transition:opacity .25s;max-width:92vw;text-align:center}
+.toast.show{opacity:1}
+details{margin-top:10px} summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>英语口语陪练</h1>
+    <p>只练生活日常：买菜、吃饭、问路、看病……开口说，错了有人纠。</p>
+    <div class="stats">
+      <div class="stat"><b id="st-days">0</b><span>练习天数</span></div>
+      <div class="stat"><b id="st-streak">0</b><span>连续天数</span></div>
+      <div class="stat"><b id="st-today">0</b><span>今日练习</span></div>
+      <div class="stat"><b id="st-review">0</b><span>待复习</span></div>
+    </div>
+  </header>
+
+  <div class="banner" id="backup-banner">
+    <span class="grow" style="flex:1">到 7 天自动备份时间了，库里已留了一份快照。再导出一份文件存到微信或手机里，更保险。</span>
+    <button id="banner-export">导出备份文件</button>
+    <button id="banner-dismiss" style="background:transparent;color:inherit">知道了</button>
+  </div>
+
+  <!-- 对话 -->
+  <section class="page active" id="page-chat">
+    <div class="card">
+      <h2>选个场景，开口聊</h2>
+      <div class="scenes" id="scene-grid"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3 id="chat-title">邻里闲聊</h3>
+        <span class="hint" id="ai-mode"></span>
+      </div>
+      <div class="chatlog" id="chatlog"></div>
+      <div class="chips" id="starters"></div>
+      <div class="microw">
+        <button class="micbtn" id="mic-btn" aria-label="按住说话">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
+          <span id="mic-label">说话</span>
+        </button>
+        <div class="textrow">
+          <input type="text" id="chat-input" placeholder="也可以打字：I want some apples." autocomplete="off">
+          <button class="btn" id="chat-send">发送</button>
+        </div>
+      </div>
+      <div class="micstate" id="mic-state" role="status"></div>
+      <p class="hint" style="margin-top:10px">点「说话」后浏览器会弹麦克风授权，点允许就能开口。如果在 Muse 里打开时麦克风被拦截、点它不弹窗，请把本页用手机浏览器打开（或添加到主屏幕），授权就会正常弹出。</p>
+    </div>
+  </section>
+
+  <!-- 不会说 -->
+  <section class="page" id="page-howsay">
+    <div class="card">
+      <h2>不会说？打中文，我教你</h2>
+      <p class="hint">想说什么就打什么，比如「这个多少钱一斤」。给你地道日常说法，朗读给你听，生词自动进复习本。</p>
+      <div class="chips" id="howsay-examples"></div>
+      <div class="textrow">
+        <input type="text" id="howsay-input" placeholder="打中文，例如：麻烦打包带走" autocomplete="off">
+        <button class="btn coral" id="howsay-btn">怎么说？</button>
+      </div>
+      <div id="howsay-result" style="margin-top:14px"></div>
+    </div>
+  </section>
+
+  <!-- 跟读 -->
+  <section class="page" id="page-shadow">
+    <div class="card">
+      <h2>跟读练习</h2>
+      <div class="row">
+        <select id="shadow-scene" class="grow" aria-label="选择场景"></select>
+        <span class="hint" id="shadow-progress"></span>
+      </div>
+      <p class="shadow-en en" id="shadow-en"></p>
+      <p style="text-align:center" class="hint" id="shadow-zh"></p>
+      <div class="row" style="justify-content:center">
+        <button class="btn" id="shadow-listen">▶ 听一句</button>
+        <button class="btn coral" id="shadow-mic">🎙 跟读一句</button>
+      </div>
+      <div class="micstate" id="shadow-state" role="status"></div>
+      <div id="shadow-result" style="margin-top:12px"></div>
+      <details>
+        <summary>不方便开口？打字对比</summary>
+        <div class="textrow" style="margin-top:8px">
+          <input type="text" id="shadow-type" placeholder="把你读的英文打出来" autocomplete="off">
+          <button class="btn ghost" id="shadow-type-btn">对比打分</button>
+        </div>
+      </details>
+      <div class="row" style="justify-content:space-between;margin-top:14px">
+        <button class="btn ghost small" id="shadow-prev">← 上一句</button>
+        <button class="btn ghost small" id="shadow-random">换一句</button>
+        <button class="btn ghost small" id="shadow-next">下一句 →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 复习 -->
+  <section class="page" id="page-review">
+    <div class="card">
+      <h2>复习本</h2>
+      <p class="hint" id="review-summary"></p>
+      <div class="seg" id="review-filter" style="margin:12px 0">
+        <button data-k="all" class="sel">全部</button>
+        <button data-k="mistake">错句</button>
+        <button data-k="vocab">生词</button>
+        <button data-k="phrase">好句</button>
+      </div>
+      <div id="review-list"></div>
+    </div>
+    <div class="card">
+      <h2>备份与恢复</h2>
+      <p class="hint" id="backup-info"></p>
+      <div class="row" style="margin-top:10px">
+        <button class="btn small" id="export-btn">导出备份文件</button>
+        <button class="btn ghost small" id="import-btn">导入备份</button>
+        <button class="btn ghost small" id="snapshot-btn">立即备份到库里</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+      <p class="hint" style="margin-top:10px">数据保存在这台设备的浏览器数据库（IndexedDB）里，每 7 天自动在库里留一份快照。导出的文件存到微信文件传输助手或手机文件里，换手机时导入即可全部恢复。</p>
+    </div>
+  </section>
+
+  <!-- 设置 -->
+  <section class="page" id="page-settings">
+    <div class="card">
+      <h2>练习设置</h2>
+      <label class="field"><span>难度</span>
+        <div class="seg" id="difficulty-seg">
+          <button data-v="1">入门</button><button data-v="2">日常</button><button data-v="3">进阶</button>
+        </div>
+      </label>
+      <label class="field"><span>朗读语速：<span id="rate-label"></span></span>
+        <input type="range" id="rate-range" min="0.5" max="1.2" step="0.05">
+      </label>
+      <div class="switch"><span><b>自动朗读</b><br><span class="hint">AI 回复后自动读出来</span></span>
+        <input type="checkbox" id="auto-read"></div>
+      <label class="field" style="margin-top:16px"><span>英文音色（Home 风格）</span>
+        <select id="voice-select"></select>
+      </label>
+      <button class="btn ghost small" id="voice-test">试听：Good morning! How are you today?</button>
+      <p class="hint" style="margin-top:10px">默认选浏览器里最接近 Home 的温柔英文女声。真正的 Home 克隆音色要在电脑上用本地模型生成，独立网页没法实时克隆任意新句子，所以朗读用设备音色；你可以在上面换成自己听着最顺耳的那个。</p>
+    </div>
+    <div class="card">
+      <h2>AI 接口（Gemini）</h2>
+      <p class="hint">对话纠错和「不会说」用免费的 Gemini 接口。Key 只保存在这台设备的浏览器数据库里，不会上传到别处。没填 Key 也能练：对话走离线陪练，「不会说」能查内置常用句。</p>
+      <label class="field" style="margin-top:12px"><span>Gemini API Key</span>
+        <input type="password" id="gemini-key" placeholder="粘贴你的 Key" autocomplete="off">
+      </label>
+      <div class="row">
+        <button class="btn small" id="key-save">保存 Key</button>
+        <button class="btn ghost small" id="key-clear">清除</button>
+        <span class="hint" id="key-status"></span>
+      </div>
+      <details>
+        <summary>Key 去哪申请？</summary>
+        <p class="hint">打开 Google AI Studio（aistudio.google.com），用 Google 账号登录，点「Get API key」免费创建一个，复制过来粘贴即可。</p>
+      </details>
+    </div>
+  </section>
+</div>
+
+<nav class="tabs"><div class="inner">
+  <button data-page="chat" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg>对话</button>
+  <button data-page="howsay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7M12 17h.01"/></svg>不会说</button>
+  <button data-page="shadow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>跟读</button>
+  <button data-page="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h13"/></svg>复习本</button>
+  <button data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>设置</button>
+</div></nav>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ============ 数据：9 个生活场景 ============ */
+var SCENES=[
+{id:"neighbor",name:"邻里闲聊",role:"楼下遇到的邻居",color:"#0d7a66",char:"邻",
+ openerEn:"Hi! Nice to see you. How are you today?",openerZh:"你好！见到你真高兴。你今天怎么样？",
+ starters:["I'm fine, thank you.","Not bad. How about you?","A little tired today."],
+ followups:[["That's good to hear. Did you sleep well last night?","听你这么说真好。你昨晚睡得好吗？"],["It's a lovely day. Are you going for a walk?","今天天气真好。你要去散步吗？"],["How is your family? Is everyone well?","你家人都好吗？大家都健康吗？"],["What are you cooking for dinner tonight?","你今晚打算做什么菜？"]],
+ shadow:[["Good morning! Did you sleep well?","早上好！你睡得好吗？",1],["It's a nice day today, isn't it?","今天天气真好，对吧？",1],["How is your family?","你家人都好吗？",1],["I am going for a walk after dinner.","我晚饭后去散步。",2],["Your grandson is growing up so fast!","你孙子长得真快！",2],["Let's have tea together this weekend.","这个周末我们一起喝茶吧。",3]]},
+{id:"grocery",name:"购物买菜",role:"菜市场摊主",color:"#e8871e",char:"菜",
+ openerEn:"Hello! What would you like today?",openerZh:"你好！今天想买点什么？",
+ starters:["How much are these apples?","I want some tomatoes, please.","Just looking, thank you."],
+ followups:[["These are fresh today. How many would you like?","这些是今天新鲜的。你要多少？"],["Would you like anything else?","还要别的吗？"],["We also have very sweet oranges. Want to try one?","我们还有很甜的橙子。想尝一个吗？"],["Shall I put them in a bag for you?","要我帮你装袋吗？"]],
+ shadow:[["How much is this per pound?","这个多少钱一磅？",1],["I want two pounds of potatoes.","我要两磅土豆。",1],["Are these eggs fresh?","这些鸡蛋新鲜吗？",1],["Can you give me a bag, please?","能给我一个袋子吗？",2],["That's a little expensive. Can you make it cheaper?","有点贵，能便宜点吗？",2],["I'll take these. How much is it altogether?","这些我都要了。一共多少钱？",3]]},
+{id:"restaurant",name:"餐厅吃饭",role:"小餐馆服务员",color:"#d64545",char:"吃",
+ openerEn:"Welcome! A table for how many people?",openerZh:"欢迎光临！请问几位？",
+ starters:["A table for two, please.","Can I see the menu?","What do you recommend?"],
+ followups:[["Sure. Would you like something to drink first?","好的。先喝点什么吗？"],["Our noodles are very popular. Would you like to try them?","我们的面很受欢迎。想尝尝吗？"],["Do you like spicy food?","你喜欢吃辣吗？"],["Anything else for you today?","今天还要别的吗？"]],
+ shadow:[["A table for two, please.","请给我们一张两人桌。",1],["Can I have some water, please?","能给我一点水吗？",1],["I would like the chicken noodles.","我想要鸡肉面。",1],["Not too spicy, please.","请不要太辣。",2],["This soup is really delicious.","这汤真好喝。",2],["Excuse me, could we have the bill, please?","打扰一下，麻烦结账。",3]]},
+{id:"transport",name:"出行交通",role:"司机 / 售票员",color:"#2e6fd8",char:"行",
+ openerEn:"Hello, where are you going?",openerZh:"你好，你要去哪里？",
+ starters:["To the train station, please.","Does this bus go downtown?","How much is a ticket?"],
+ followups:[["Okay. Please take a seat. Do you have a ticket?","好的，请坐。你有票吗？"],["It takes about twenty minutes. Is that okay?","大约二十分钟。可以吗？"],["Which stop do you need?","你要在哪个站下？"],["Would you like me to stop near the door?","要我停在门口附近吗？"]],
+ shadow:[["Does this bus go to the park?","这路公交车去公园吗？",1],["One ticket to the station, please.","请给我一张去车站的票。",1],["Please stop here. Thank you.","请在这里停。谢谢。",1],["How long does it take to get there?","到那里要多久？",2],["I need to get off at the next stop.","我要在下一站下车。",2],["Could you drive a little slower, please?","能开慢一点吗？",3]]},
+{id:"directions",name:"问路指路",role:"路边的热心人",color:"#7b5cd6",char:"路",
+ openerEn:"Hi, you look lost. Can I help you?",openerZh:"你好，你好像迷路了。需要帮忙吗？",
+ starters:["Where is the pharmacy?","How do I get to the supermarket?","Is it far from here?"],
+ followups:[["It's not far. Do you want me to show you?","不远。要我带你去吗？"],["Go straight first. Can you see the bank?","先直走。你能看到银行吗？"],["It's about a ten-minute walk. Shall I draw it for you?","走路大约十分钟。要我画给你看吗？"],["Are you looking for anything else?","你还要找别的地方吗？"]],
+ shadow:[["Excuse me, where is the pharmacy?","打扰一下，药店在哪里？",1],["Is it far from here?","离这里远吗？",1],["Go straight and turn left.","直走，然后左转。",1],["It's about a ten-minute walk.","走路大约十分钟。",2],["The bank is next to the supermarket.","银行在超市旁边。",2],["You can't miss it. It's right across the street.","很好找，就在马路对面。",3]]},
+{id:"doctor",name:"看病就医",role:"诊所医生",color:"#1d9e6c",char:"医",
+ openerEn:"Hello, please sit down. What's wrong?",openerZh:"你好，请坐。你哪里不舒服？",
+ starters:["I have a headache.","My throat hurts.","I feel a little dizzy."],
+ followups:[["I see. How long have you felt like this?","我明白了。你这样多久了？"],["Do you have a fever?","你发烧吗？"],["Did you sleep well last night?","你昨晚睡得好吗？"],["Are you taking any medicine now?","你现在在吃药吗？"]],
+ shadow:[["I have a cold and a cough.","我感冒了，还咳嗽。",1],["My back hurts a little.","我的背有点疼。",1],["I need some medicine for a fever.","我需要一点退烧药。",1],["How many times a day should I take it?","这个药一天吃几次？",2],["I didn't sleep well last night.","我昨晚没睡好。",2],["Should I come back if it gets worse?","如果加重了，我需要再来吗？",3]]},
+{id:"family",name:"家庭日常",role:"家里人",color:"#e85d9e",char:"家",
+ openerEn:"Morning! What would you like for breakfast?",openerZh:"早上好！早餐想吃什么？",
+ starters:["Just some porridge, please.","Did you sleep well?","Let's go for a walk later."],
+ followups:[["Okay. Would you like an egg too?","好。再加个鸡蛋吗？"],["What shall we do this afternoon?","我们下午做什么？"],["Shall we call the kids tonight?","我们今晚给孩子们打电话吗？"],["Do we need to buy anything today?","我们今天需要买什么吗？"]],
+ shadow:[["What time is dinner tonight?","今晚几点吃晚饭？",1],["Please pass me the salt.","请把盐递给我。",1],["I will wash the dishes tonight.","今晚我来洗碗。",1],["Don't forget to take your medicine.","别忘了吃药。",2],["The kids are coming home this Sunday.","孩子们这周日回家。",2],["Let's call your sister after lunch.","午饭后我们给姐姐打个电话吧。",3]]},
+{id:"travel",name:"旅行住宿",role:"酒店前台",color:"#0a8a9e",char:"住",
+ openerEn:"Good evening! Do you have a reservation?",openerZh:"晚上好！您有预订吗？",
+ starters:["Yes, my name is Li.","I need a room for two nights.","Is breakfast included?"],
+ followups:[["Thank you. How many nights will you stay?","谢谢。您住几晚？"],["Breakfast is from seven to nine. Anything else?","早餐七点到九点。还有别的吗？"],["Your room is on the third floor. Do you need help with your bag?","您的房间在三楼。需要帮您拿包吗？"],["Would you like a wake-up call tomorrow?","明天需要叫醒服务吗？"]],
+ shadow:[["I have a reservation for tonight.","我预订了今晚的房间。",1],["What time is breakfast?","早餐几点开始？",1],["Can I have the wifi password?","能告诉我 wifi 密码吗？",1],["The room is a little cold. Can you help?","房间有点冷，能帮帮忙吗？",2],["What time do I need to check out?","我几点需要退房？",2],["Could I leave my bag here until the afternoon?","我的包能寄存在这里到下午吗？",3]]},
+{id:"phone",name:"打电话预约",role:"电话那头的接待员",color:"#5a6b7a",char:"电",
+ openerEn:"Hello, thank you for calling. How can I help you?",openerZh:"你好，谢谢来电。有什么可以帮您？",
+ starters:["I'd like to book a table.","Can I make an appointment?","Is tomorrow morning okay?"],
+ followups:[["Of course. What day would you like?","当然。您想订哪天？"],["What time is good for you?","您几点方便？"],["May I have your name, please?","请问您贵姓？"],["Is this phone number okay to call back?","这个号码可以回拨吗？"]],
+ shadow:[["Hello, I'd like to book a table for tonight.","你好，我想订今晚的桌子。",1],["Is three o'clock okay?","三点可以吗？",1],["My name is Wang. W-A-N-G.","我姓王，W-A-N-G。",1],["Sorry, could you say that again, please?","不好意思，能再说一遍吗？",2],["Please speak a little slower. Thank you.","请说慢一点。谢谢。",2],["I'd like to change my appointment to Friday.","我想把预约改到星期五。",3]]}
+];
+var HOWSAY_EXAMPLES=["这个多少钱一斤","麻烦打包带走","我有点头晕","附近有药店吗","少放点盐","我听不懂，能慢点说吗"];
+var OFFLINE_HOWSAY={
+"这个多少钱一斤":["How much is this per pound?","买菜问价最常用。国外多按磅（pound）算，一斤约等于一磅多一点。",[["how much","多少钱"],["per pound","每磅"]]],
+"多少钱一斤":["How much is this per pound?","买菜问价最常用。",[["how much","多少钱"],["per pound","每磅"]]],
+"麻烦打包带走":["Can I have this to go, please?","餐厅打包就说 to go，很地道。",[["to go","打包带走"]]],
+"打包带走":["Can I have this to go, please?","餐厅打包就说 to go。",[["to go","打包带走"]]],
+"我有点头晕":["I feel a little dizzy.","看病或不舒服时这样说。",[["dizzy","头晕的"]]],
+"附近有药店吗":["Is there a pharmacy near here?","问路时把 pharmacy 换成别的地点也能用。",[["pharmacy","药店"],["near here","在这附近"]]],
+"少放点盐":["Less salt, please.","点菜时简单好用，也可以说 not too salty。",[["salt","盐"]]],
+"我听不懂，能慢点说吗":["Sorry, I don't understand. Could you speak slower, please?","听不懂时礼貌地请对方慢一点。",[["understand","听懂"],["slower","慢一点"]]],
+"谢谢":["Thank you very much.","日常道谢。",[["thank you","谢谢"]]],
+"厕所在哪里":["Excuse me, where is the restroom?","在外面找厕所，restroom 是最礼貌的说法。",[["restroom","洗手间"]]],
+"我想去医院":["I need to go to the hospital.","不舒服需要就医时说。",[["hospital","医院"]]],
+"多少钱":["How much is it?","问价万能句。",[["how much","多少钱"]]],
+"太贵了":["That's too expensive.","觉得贵时这样说。",[["expensive","贵的"]]],
+"便宜一点":["Can you make it cheaper?","讲价时用。",[["cheaper","便宜一点"]]],
+"我迷路了":["I'm lost. Can you help me?","迷路求助。",[["lost","迷路的"]]],
+"请说慢一点":["Please speak a little slower.","听不清时用。",[["slower","慢一点"]]]
+};
+var DIFF_TEXT={1:"Beginner: very simple words, short sentences under 10 words, one easy question at a time, warm and patient like talking to a kind older learner.",
+2:"Everyday: natural daily spoken English, simple complete sentences, common expressions are fine.",
+3:"Advanced daily: lively natural spoken English with idioms and follow-up questions, still purely daily-life topics."};
+
+/* ============ 状态 + IndexedDB ============ */
+var state={settings:{difficulty:1,rate:0.85,autoRead:true,voiceName:"",geminiKey:""},
+  review:[],days:{},lastBackupAt:0,createdAt:Date.now()};
+var db=null,saveTimer=null;
+function idbOpen(){return new Promise(function(res,rej){
+  var r=indexedDB.open("english-coach-db",1);
+  r.onupgradeneeded=function(){var d=r.result;
+    if(!d.objectStoreNames.contains("kv"))d.createObjectStore("kv");
+    if(!d.objectStoreNames.contains("backups"))d.createObjectStore("backups",{keyPath:"at"});};
+  r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};});}
+function idbGet(store,key){return new Promise(function(res,rej){
+  var q=db.transaction(store,"readonly").objectStore(store).get(key);
+  q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)};});}
+function idbPut(store,val,key){return new Promise(function(res,rej){
+  var os=db.transaction(store,"readwrite").objectStore(store);
+  var q=(key===undefined)?os.put(val):os.put(val,key);
+  q.onsuccess=function(){res()};q.onerror=function(){rej(q.error)};});}
+function idbAll(store){return new Promise(function(res,rej){
+  var q=db.transaction(store,"readonly").objectStore(store).getAll();
+  q.onsuccess=function(){res(q.result||[])};q.onerror=function(){rej(q.error)};});}
+function save(){clearTimeout(saveTimer);saveTimer=setTimeout(function(){
+  if(db)idbPut("kv",JSON.parse(JSON.stringify(state)),"state").catch(function(){});
+},150);}
+function todayKey(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function logPractice(field,score){var k=todayKey();
+  if(!state.days[k])state.days[k]={chat:0,shadow:0,howsay:0,scoreTotal:0};
+  state.days[k][field]++;if(field==="shadow")state.days[k].scoreTotal+=(score||0);
+  save();renderStats();}
+function toast(msg){var t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");
+  clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show")},2600);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+
+/* ============ 朗读（Home 风格音色） ============ */
+function englishVoices(){if(!("speechSynthesis" in window))return[];
+  return speechSynthesis.getVoices().filter(function(v){return /^en/i.test(v.lang);});}
+function pickVoice(){var vs=englishVoices();if(!vs.length)return null;
+  if(state.settings.voiceName){var m=vs.find(function(v){return v.name===state.settings.voiceName;});if(m)return m;}
+  var prefs=[/samantha/i,/aria/i,/jenny/i,/zira/i,/google us english/i,/female/i,/karen/i,/moira/i];
+  for(var i=0;i<prefs.length;i++){var v=vs.find(function(x){return x.lang==="en-US"&&prefs[i].test(x.name);});if(v)return v;}
+  return vs.find(function(v){return v.lang==="en-US";})||vs[0];}
+function speak(text){if(!("speechSynthesis" in window)||!text)return;
+  speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(text);u.lang="en-US";
+  u.rate=state.settings.rate;u.pitch=1.05;
+  var v=pickVoice();if(v)u.voice=v;
+  speechSynthesis.speak(u);}
+function fillVoices(){var sel=document.getElementById("voice-select");var vs=englishVoices();
+  var cur=pickVoice();
+  sel.innerHTML=vs.length?vs.map(function(v){
+    return '<option value="'+esc(v.name)+'"'+(cur&&v.name===cur.name?" selected":"")+">"+esc(v.name)+"（"+esc(v.lang)+"）</option>";
+  }).join(""):'<option value="">这个浏览器没有英文音色</option>';}
+if("speechSynthesis" in window)speechSynthesis.onvoiceschanged=fillVoices;
+
+/* ============ 语音识别 ============ */
+var MIC_ERRORS={
+ "not-allowed":"麦克风被拒绝了（not-allowed）。如果是在 Muse 里打开，内嵌页面会拦截麦克风、连授权框都不弹——请用手机浏览器打开本页（或添加到主屏幕）再点说话；也可以先打字练习。",
+ "service-not-allowed":"语音服务被拒绝了（service-not-allowed）。请允许麦克风权限后重试；也可以先打字练习。",
+ "no-speech":"没听到声音（no-speech）。靠近一点，再点麦克风大声说一次。",
+ "audio-capture":"找不到麦克风（audio-capture）。检查耳机或麦克风是否插好，再试一次。",
+ "network":"语音识别需要联网（network）。检查网络后再试；也可以先打字练习。",
+ "aborted":"录音被中断了（aborted）。再点一次麦克风试试。",
+ "language-not-supported":"这个浏览器不支持英语识别。可以换 Chrome 打开，或先打字练习。"};
+var activeRec=null;
+function listen(stateEl,btn,onFinal){
+  var Ctor=window.SpeechRecognition||window.webkitSpeechRecognition;
+  function show(msg,isErr){stateEl.textContent=msg;stateEl.className="micstate show"+(isErr?" err":"");}
+  if(activeRec){try{activeRec.stop()}catch(e){}return;}
+  if(!Ctor){show("这个浏览器不支持语音识别。建议用 Chrome 或 Safari 打开；现在可以先打字练习，朗读不受影响。",true);return;}
+  show("正在请求麦克风…如果弹出授权框，请点「允许」。",false);
+  var rec=new Ctor();activeRec=rec;
+  rec.lang="en-US";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+  var finalText="",hadError=false,done=false;
+  if(btn){btn.classList.add("listening");var lb=btn.querySelector("#mic-label");if(lb)lb.textContent="在听…";}
+  rec.onstart=function(){show("正在听…请说英语，说完停一下就好。",false);};
+  rec.onresult=function(e){var interim="";
+    for(var i=e.resultIndex;i<e.results.length;i++){var r=e.results[i];
+      if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;}
+    var t=(finalText+interim).trim();if(t)show("听到："+t,false);};
+  rec.onerror=function(e){hadError=true;
+    show(MIC_ERRORS[e.error]||("识别出错了（"+e.error+"）。再点一次麦克风试试，或先打字练习。"),true);};
+  rec.onend=function(){activeRec=null;
+    if(btn){btn.classList.remove("listening");var lb=btn.querySelector("#mic-label");if(lb)lb.textContent="说话";}
+    if(done)return;done=true;
+    var t=finalText.trim();
+    if(t){stateEl.className="micstate";onFinal(t);}
+    else if(!hadError)show("没听清刚才的话。再点麦克风，靠近一点慢慢说一次。",true);};
+  try{rec.start();}catch(err){activeRec=null;
+    if(btn)btn.classList.remove("listening");
+    show("麦克风启动失败（"+(err&&err.name?err.name:"unknown")+"）。稍等一下再点，或先打字练习。",true);}
+}
+
+/* ============ Gemini ============ */
+function geminiJSON(prompt){var key=state.settings.geminiKey.trim();
+  return fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","x-goog-api-key":key},
+    body:JSON.stringify({contents:[{parts:[{text:prompt}]}],
+      generationConfig:{responseMimeType:"application/json",temperature:0.7}})
+  }).then(function(r){if(!r.ok)return r.text().then(function(t){
+      throw new Error("AI 接口返回 "+r.status+"，请检查 Key 是否正确、网络是否通畅。");});
+    return r.json();})
+  .then(function(j){var t=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&
+      j.candidates[0].content.parts&&j.candidates[0].content.parts[0]&&j.candidates[0].content.parts[0].text;
+    if(!t)throw new Error("AI 没有返回内容，再试一次。");
+    return JSON.parse(t);});}
+
+/* ============ 离线纠错（没填 Key 时） ============ */
+var GRAMMAR_RULES=[
+ [/\bi is\b/i,"I 后面要用 am，不用 is。","I am"],
+ [/\bi has\b/i,"I 后面要用 have，不用 has。","I have"],
+ [/\bhe don't\b|\bshe don't\b/i,"he/she 后面要用 doesn't。","doesn't"],
+ [/\bme want\b/i,"句首说「我想要」用 I want，不用 me。","I want"],
+ [/\bi very like\b/i,"very 要放在 like 后面：I like it very much。","I like it very much"],
+ [/\bhow much is these\b/i,"these 是复数，要用 are：How much are these?","How much are these"],
+ [/\bi go yesterday\b/i,"说昨天的事要用过去式 went。","I went yesterday"],
+ [/\bmore cheaper\b/i,"cheaper 已经是比较级，前面不用 more。","cheaper"],
+ [/\bi no understand\b/i,"「我听不懂」说 I don't understand。","I don't understand"],
+ [/\bwhere is toilet\b/i,"问厕所礼貌说法：Where is the restroom?","Where is the restroom"]];
+function offlineCorrect(text){
+  for(var i=0;i<GRAMMAR_RULES.length;i++){var r=GRAMMAR_RULES[i];
+    if(r[0].test(text))return{hasMistake:true,correctionZh:r[1],
+      betterEn:text.replace(r[0],r[2])};}
+  return{hasMistake:false,correctionZh:"这句说得很好，很自然，继续保持！",betterEn:text};}
+
+/* ============ 复习本写入 ============ */
+function addReview(kind,scene,title,body,noteZh){
+  title=String(title||"").trim();if(!title)return;
+  var key=kind==="vocab"?title.toLowerCase():title;
+  var ex=state.review.find(function(r){return r.kind===kind&&
+    (kind==="vocab"?r.title.toLowerCase():r.title)===key;});
+  if(ex){ex.seenCount++;ex.updatedAt=Date.now();}
+  else state.review.unshift({id:Date.now()+Math.random(),kind:kind,scene:scene,
+    title:title,body:body||"",noteZh:noteZh||"",learned:false,seenCount:1,
+    createdAt:Date.now(),updatedAt:Date.now()});
+  save();renderStats();renderReview();}
+function saveVocab(scene,vocab){(vocab||[]).slice(0,3).forEach(function(v){
+  if(v&&v.word)addReview("vocab",scene,v.word,v.meaning_zh||v.meaningZh||"","");});}
+
+/* ============ 统计 ============ */
+function renderStats(){
+  var days=Object.keys(state.days);
+  document.getElementById("st-days").textContent=days.length;
+  var set={};days.forEach(function(d){set[d]=1;});
+  var streak=0,cursor=new Date();
+  if(!set[todayKey(cursor)])cursor.setDate(cursor.getDate()-1);
+  while(set[todayKey(cursor)]){streak++;cursor.setDate(cursor.getDate()-1);}
+  document.getElementById("st-streak").textContent=streak;
+  var t=state.days[todayKey()]||{chat:0,shadow:0,howsay:0};
+  document.getElementById("st-today").textContent=t.chat+t.shadow+t.howsay;
+  document.getElementById("st-review").textContent=
+    state.review.filter(function(r){return !r.learned;}).length;
+  var totalShadow=0,scoreTotal=0;
+  days.forEach(function(d){totalShadow+=state.days[d].shadow;scoreTotal+=state.days[d].scoreTotal||0;});
+  document.getElementById("review-summary").textContent=
+    "共练习 "+days.length+" 天，连续 "+streak+" 天；复习本 "+state.review.length+" 条，已学会 "+
+    state.review.filter(function(r){return r.learned;}).length+" 条"+
+    (totalShadow?"；跟读平均分 "+Math.round(scoreTotal/totalShadow)+" 分。":"。");
+}
+
+/* ============ 对话 ============ */
+var curScene=SCENES[0],chatHistory=[],followIdx=0,busy=false;
+function renderScenes(){
+  document.getElementById("scene-grid").innerHTML=SCENES.map(function(s){
+    return '<button class="scene'+(s.id===curScene.id?" sel":"")+'" data-id="'+s.id+'">'+
+      '<span class="badge" style="background:'+s.color+'">'+s.char+"</span><b>"+s.name+
+      "</b><span>对方是"+s.role+"</span></button>";}).join("");
+  Array.prototype.forEach.call(document.querySelectorAll(".scene"),function(b){
+    b.onclick=function(){startScene(SCENES.find(function(s){return s.id===b.dataset.id;}));};});
+}
+function addMsg(who,en,zh){
+  var log=document.getElementById("chatlog");
+  var d=document.createElement("div");d.className="msg "+who;
+  d.innerHTML='<div class="en">'+esc(en)+"</div>"+(zh?'<div class="zh">'+esc(zh)+"</div>":"")+
+    (who==="partner"?'<button class="speak">🔊 朗读</button>':"");
+  if(who==="partner")d.querySelector(".speak").onclick=function(){speak(en);};
+  log.appendChild(d);log.scrollTop=log.scrollHeight;}
+function addFeedback(correctionZh,betterEn,vocab,hasMistake){
+  var log=document.getElementById("chatlog");
+  var d=document.createElement("div");d.className="feedback";
+  d.innerHTML="<div>"+(hasMistake?"✏️ ":"🌟 ")+esc(correctionZh)+"</div>"+
+    '<div style="margin-top:6px">地道说法：<span class="better en">'+esc(betterEn)+"</span> "+
+    '<button class="btn ghost small" style="min-height:36px">🔊 听</button></div>'+
+    ((vocab&&vocab.length)?'<div class="vocab">'+vocab.map(function(v){
+      return "<span><b class='en'>"+esc(v.word)+"</b> "+esc(v.meaning_zh||v.meaningZh||"")+"</span>";}).join("")+"</div>":"");
+  d.querySelector("button").onclick=function(){speak(betterEn);};
+  log.appendChild(d);log.scrollTop=log.scrollHeight;}
+function startScene(scene){curScene=scene;chatHistory=[];followIdx=0;
+  document.getElementById("chatlog").innerHTML="";
+  document.getElementById("chat-title").textContent=scene.name+" · 对方是"+scene.role;
+  renderScenes();
+  document.getElementById("starters").innerHTML=scene.starters.map(function(s){
+    return '<button class="en">'+esc(s)+"</button>";}).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("#starters button"),function(b){
+    b.onclick=function(){sendChat(b.textContent);};});
+  addMsg("partner",scene.openerEn,scene.openerZh);
+  chatHistory.push({role:"partner",text:scene.openerEn});
+  updateAiMode();
+  if(state.settings.autoRead)speak(scene.openerEn);}
+function updateAiMode(){
+  document.getElementById("ai-mode").textContent=state.settings.geminiKey.trim()?
+    "AI 陪练已接通":"离线陪练（设置里填 Key 后 AI 纠错更细）";}
+function sendChat(text){text=String(text||"").trim();if(!text||busy)return;
+  busy=true;var sendBtn=document.getElementById("chat-send");
+  sendBtn.disabled=true;sendBtn.textContent="对方正在想…";
+  addMsg("me",text,"");
+  var scene=curScene;
+  function finish(res){
+    busy=false;sendBtn.disabled=false;sendBtn.textContent="发送";
+    addFeedback(res.correctionZh,res.betterEn,res.vocab,res.hasMistake);
+    addMsg("partner",res.replyEn,res.replyZh);
+    chatHistory.push({role:"learner",text:text},{role:"partner",text:res.replyEn});
+    if(chatHistory.length>16)chatHistory=chatHistory.slice(-16);
+    if(res.hasMistake)addReview("mistake",scene.name,text,res.betterEn,res.correctionZh);
+    saveVocab(scene.name,res.vocab);
+    logPractice("chat");
+    if(state.settings.autoRead)speak(res.replyEn);}
+  function offline(){
+    var c=offlineCorrect(text);
+    var f=scene.followups[followIdx%scene.followups.length];followIdx++;
+    finish({replyEn:f[0],replyZh:f[1],hasMistake:c.hasMistake,
+      correctionZh:c.correctionZh,betterEn:c.betterEn,vocab:[]});}
+  if(!state.settings.geminiKey.trim()){setTimeout(offline,350);return;}
+  var hist=chatHistory.map(function(h){return (h.role==="partner"?"You":"Learner")+": "+h.text;}).join("\n");
+  var prompt="You are a warm English speaking partner helping a Chinese learner practice everyday spoken English for daily life only. No business English, no exam English.\n"+
+    "Scene: "+scene.name+", you play "+scene.role+". Stay in character.\nLevel: "+DIFF_TEXT[state.settings.difficulty]+"\n"+
+    (hist?"Conversation so far:\n"+hist+"\n":"")+'Learner just said: "'+text+'"\n'+
+    'Reply with ONLY a JSON object: {"reply_en":"your in-character reply, 1-3 sentences, ending with an easy question","reply_zh":"Chinese translation of reply_en","has_mistake":true/false,"correction_zh":"in friendly Chinese, point out grammar/wording problems simply; if already natural, praise and say so","better_en":"the most natural everyday way to say what the learner meant","vocab":[{"word":"...","meaning_zh":"..."}]} with 1-3 vocab items.';
+  geminiJSON(prompt).then(function(j){
+    finish({replyEn:j.reply_en,replyZh:j.reply_zh,hasMistake:!!j.has_mistake,
+      correctionZh:j.correction_zh,betterEn:j.better_en,vocab:j.vocab||[]});
+  }).catch(function(err){
+    toast(err.message+" 已切换离线陪练。");offline();});
+}
+
+/* ============ 不会说 ============ */
+function howSay(zh){zh=String(zh||"").trim();if(!zh)return;
+  var box=document.getElementById("howsay-result");
+  var btn=document.getElementById("howsay-btn");
+  function show(english,tip,vocab){
+    box.innerHTML='<div class="feedback"><div class="better en" style="font-size:1.35rem">'+esc(english)+"</div>"+
+      '<div style="margin-top:6px">'+esc(tip)+"</div>"+
+      ((vocab&&vocab.length)?'<div class="vocab">'+vocab.map(function(v){
+        return "<span><b class='en'>"+esc(v.word)+"</b> "+esc(v.meaning_zh||"")+"</span>";}).join("")+"</div>":"")+
+      '<div class="row" style="margin-top:12px"><button class="btn small" id="hs-speak">🔊 朗读</button>'+
+      '<button class="btn ghost small" id="hs-save">收藏到复习本</button></div></div>';
+    document.getElementById("hs-speak").onclick=function(){speak(english);};
+    document.getElementById("hs-save").onclick=function(){
+      addReview("phrase","不会说",english,zh,tip);toast("已收藏到复习本");};
+    saveVocab("不会说",vocab);logPractice("howsay");
+    if(state.settings.autoRead)speak(english);}
+  var hit=OFFLINE_HOWSAY[zh]||Object.keys(OFFLINE_HOWSAY).filter(function(k){
+    return zh.indexOf(k)>=0;}).map(function(k){return OFFLINE_HOWSAY[k];})[0];
+  if(!state.settings.geminiKey.trim()){
+    if(hit){show(hit[0],hit[1],hit[2].map(function(p){return{word:p[0],meaning_zh:p[1]};}));}
+    else box.innerHTML='<p class="hint">这句不在内置常用句里。在「设置」里填上免费的 Gemini Key，就能查任意中文说法。</p>';
+    return;}
+  btn.disabled=true;btn.textContent="正在想地道说法…";
+  geminiJSON('A Chinese learner wants to say this in everyday spoken English for daily life (not business, not exams): "'+zh+'"\n'+
+    'Reply with ONLY a JSON object: {"english":"the most natural way a native speaker would say it, simple words","tip_zh":"one short Chinese usage tip","vocab":[{"word":"...","meaning_zh":"..."}]} with 1-3 vocab items.')
+  .then(function(j){show(j.english,j.tip_zh,j.vocab||[]);})
+  .catch(function(err){
+    if(hit){toast(err.message+" 先给你内置说法。");
+      show(hit[0],hit[1],hit[2].map(function(p){return{word:p[0],meaning_zh:p[1]};}));}
+    else box.innerHTML='<p class="hint">'+esc(err.message)+"</p>";})
+  .then(function(){btn.disabled=false;btn.textContent="怎么说？";});
+}
+
+/* ============ 跟读 ============ */
+var CONTRACTIONS={"don't":"do not","doesn't":"does not","didn't":"did not","can't":"can not",
+"cannot":"can not","won't":"will not","i'm":"i am","i'll":"i will","i'd":"i would","i've":"i have",
+"it's":"it is","that's":"that is","there's":"there is","what's":"what is","let's":"let us",
+"isn't":"is not","aren't":"are not","couldn't":"could not","wouldn't":"would not",
+"you're":"you are","we're":"we are","they're":"they are","he's":"he is","she's":"she is"};
+function normWords(t){return t.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]/g," ")
+  .split(/\s+/).filter(Boolean).flatMap(function(w){return (CONTRACTIONS[w]||w).split(" ");});}
+function scoreShadow(target,spoken){
+  var t=normWords(target),s=normWords(spoken);
+  if(!t.length)return{marks:[],score:0};
+  var dp=[];for(var i=0;i<=t.length;i++){dp.push(new Array(s.length+1).fill(0));}
+  for(i=t.length-1;i>=0;i--)for(var j=s.length-1;j>=0;j--)
+    dp[i][j]=t[i]===s[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+  var marks=new Array(t.length).fill(false);i=0;j=0;
+  while(i<t.length&&j<s.length){
+    if(t[i]===s[j]){marks[i]=true;i++;j++;}
+    else if(dp[i+1][j]>=dp[i][j+1])i++;else j++;}
+  var ok=marks.filter(Boolean).length;
+  return{marks:marks,score:Math.round(ok/t.length*100)};}
+var shadowList=[],shadowIdx=0;
+function buildShadowList(sceneId){
+  shadowList=[];
+  SCENES.forEach(function(s){if(sceneId==="all"||s.id===sceneId)
+    s.shadow.forEach(function(x){shadowList.push({en:x[0],zh:x[1],level:x[2],scene:s.name});});});
+  shadowIdx=0;showShadow();}
+function showShadow(){var item=shadowList[shadowIdx];if(!item)return;
+  document.getElementById("shadow-en").innerHTML=
+    item.en.split(/\s+/).map(function(w){return '<span class="w">'+esc(w)+"</span>";}).join(" ");
+  document.getElementById("shadow-zh").textContent=item.scene+" · "+item.zh;
+  document.getElementById("shadow-progress").textContent=(shadowIdx+1)+" / "+shadowList.length;
+  document.getElementById("shadow-result").innerHTML="";
+  document.getElementById("shadow-state").className="micstate";}
+function gradeShadow(spoken){var item=shadowList[shadowIdx];if(!item)return;
+  var r=scoreShadow(item.en,spoken);
+  /* 把标记映射回展示词（缩写展开后逐词对应，近似按顺序涂色） */
+  var spans=document.querySelectorAll("#shadow-en .w");
+  var mi=0;
+  item.en.split(/\s+/).forEach(function(w,idx){
+    var n=normWords(w).length,allOk=true;
+    for(var k=0;k<n;k++){if(!r.marks[mi+k])allOk=false;}
+    mi+=n;if(spans[idx])spans[idx].className="w "+(allOk?"ok":"bad");});
+  var praise=r.score>=90?"读得真好，几乎全对！":r.score>=70?"不错，红色的词再听一遍跟读。":
+    r.score>=40?"有进步，先听一句，再慢慢跟读。":"没关系，先听两遍，再一句一句跟。";
+  document.getElementById("shadow-result").innerHTML=
+    '<div class="score">'+r.score+" 分</div>"+
+    '<p style="text-align:center" class="hint">你读的是：<span class="en">'+esc(spoken)+"</span><br>"+praise+"</p>";
+  logPractice("shadow",r.score);}
+
+/* ============ 复习本 ============ */
+var reviewFilter="all";
+var KIND_LABEL={mistake:"错句",vocab:"生词",phrase:"好句"};
+function renderReview(){
+  var list=state.review.filter(function(r){return reviewFilter==="all"||r.kind===reviewFilter;})
+    .sort(function(a,b){return (a.learned-b.learned)||(b.createdAt-a.createdAt);});
+  var box=document.getElementById("review-list");
+  if(!list.length){box.innerHTML='<div class="empty">这里还空着。<br>去对话里开口说，错句和生词会自动记进来。</div>';return;}
+  box.innerHTML=list.map(function(r){
+    return '<div class="review-item'+(r.learned?" learned":"")+'" data-id="'+r.id+'">'+
+      '<span class="tag '+r.kind+'">'+KIND_LABEL[r.kind]+'</span> <span class="hint">'+esc(r.scene)+
+      (r.seenCount>1?" · 出现 "+r.seenCount+" 次":"")+"</span>"+
+      '<div class="title en">'+esc(r.title)+"</div>"+
+      (r.body?'<div>'+esc(r.body)+"</div>":"")+
+      (r.noteZh?'<div class="hint">'+esc(r.noteZh)+"</div>":"")+
+      '<div class="row" style="margin-top:8px">'+
+      '<button class="btn ghost small" data-act="speak">🔊 朗读</button>'+
+      '<button class="btn '+(r.learned?"ghost":"")+' small" data-act="learned">'+(r.learned?"取消学会":"标记学会 ✓")+"</button>"+
+      '<button class="btn ghost small" data-act="del">删除</button></div></div>';}).join("");
+  Array.prototype.forEach.call(box.querySelectorAll(".review-item"),function(el){
+    var item=state.review.find(function(r){return String(r.id)===el.dataset.id;});
+    el.querySelector('[data-act="speak"]').onclick=function(){
+      speak(item.kind==="mistake"&&item.body?item.body:item.title);};
+    el.querySelector('[data-act="learned"]').onclick=function(){
+      item.learned=!item.learned;save();renderStats();renderReview();};
+    el.querySelector('[data-act="del"]').onclick=function(){
+      state.review=state.review.filter(function(r){return r!==item;});
+      save();renderStats();renderReview();toast("已删除");};});
+}
+
+/* ============ 备份：7 天自动 + 导出/导入 ============ */
+var WEEK=7*24*3600*1000;
+function fmtDate(ts){if(!ts)return"还没有";var d=new Date(ts);
+  return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日";}
+function renderBackupInfo(){
+  var next=state.lastBackupAt?state.lastBackupAt+WEEK:Date.now()+WEEK;
+  document.getElementById("backup-info").textContent=
+    "上次备份："+fmtDate(state.lastBackupAt)+"；下次自动备份："+fmtDate(next)+"（每 7 天一次）。";}
+function snapshotBackup(silent){
+  if(!db)return Promise.resolve();
+  var snap={at:Date.now(),state:JSON.parse(JSON.stringify(state))};
+  return idbPut("backups",snap).then(function(){
+    return idbAll("backups");}).then(function(all){
+    all.sort(function(a,b){return b.at-a.at;});
+    /* 只留最近 3 份 */
+    var tx=db.transaction("backups","readwrite"),os=tx.objectStore("backups");
+    all.slice(3).forEach(function(b){os.delete(b.at);});
+    state.lastBackupAt=snap.at;save();renderBackupInfo();
+    if(!silent)toast("已备份到浏览器数据库");});}
+function exportBackup(){
+  var copy=JSON.parse(JSON.stringify(state));copy.settings.geminiKey="";
+  var data=JSON.stringify({app:"english-coach",version:1,exportedAt:new Date().toISOString(),state:copy},null,2);
+  var blob=new Blob([data],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="英语口语陪练备份-"+todayKey()+".json";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+  state.lastBackupAt=Date.now();save();renderBackupInfo();
+  document.getElementById("backup-banner").classList.remove("show");
+  toast("备份文件已导出，存到微信或手机文件里");}
+
+/* ============ 设置 ============ */
+function applySettings(){
+  Array.prototype.forEach.call(document.querySelectorAll("#difficulty-seg button"),function(b){
+    b.classList.toggle("sel",Number(b.dataset.v)===state.settings.difficulty);});
+  var range=document.getElementById("rate-range");range.value=state.settings.rate;
+  document.getElementById("rate-label").textContent=
+    state.settings.rate<=0.7?"慢速":state.settings.rate<=0.95?"适中":"正常语速";
+  document.getElementById("auto-read").checked=state.settings.autoRead;
+  document.getElementById("gemini-key").value=state.settings.geminiKey||"";
+  document.getElementById("key-status").textContent=state.settings.geminiKey?
+    "已保存，AI 陪练已接通":"未填，使用离线陪练";
+  fillVoices();updateAiMode();}
+
+/* ============ 初始化 ============ */
+function bindUI(){
+  Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"),function(b){
+    b.onclick=function(){
+      Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"),function(x){
+        x.classList.toggle("active",x===b);});
+      Array.prototype.forEach.call(document.querySelectorAll("section.page"),function(p){
+        p.classList.toggle("active",p.id==="page-"+b.dataset.page);});
+      window.scrollTo({top:0});};});
+  document.getElementById("mic-btn").onclick=function(){
+    listen(document.getElementById("mic-state"),this,function(t){
+      document.getElementById("chat-input").value=t;sendChat(t);});};
+  document.getElementById("chat-send").onclick=function(){
+    var inp=document.getElementById("chat-input");sendChat(inp.value);inp.value="";};
+  document.getElementById("chat-input").addEventListener("keydown",function(e){
+    if(e.key==="Enter")document.getElementById("chat-send").click();});
+  document.getElementById("howsay-examples").innerHTML=HOWSAY_EXAMPLES.map(function(s){
+    return "<button>"+esc(s)+"</button>";}).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("#howsay-examples button"),function(b){
+    b.onclick=function(){document.getElementById("howsay-input").value=b.textContent;howSay(b.textContent);};});
+  document.getElementById("howsay-btn").onclick=function(){
+    howSay(document.getElementById("howsay-input").value);};
+  document.getElementById("howsay-input").addEventListener("keydown",function(e){
+    if(e.key==="Enter")document.getElementById("howsay-btn").click();});
+  var sel=document.getElementById("shadow-scene");
+  sel.innerHTML='<option value="all">全部场景（54 句）</option>'+SCENES.map(function(s){
+    return '<option value="'+s.id+'">'+s.name+"</option>";}).join("");
+  sel.onchange=function(){buildShadowList(sel.value);};
+  document.getElementById("shadow-listen").onclick=function(){
+    if(shadowList[shadowIdx])speak(shadowList[shadowIdx].en);};
+  document.getElementById("shadow-mic").onclick=function(){
+    listen(document.getElementById("shadow-state"),null,gradeShadow);};
+  document.getElementById("shadow-type-btn").onclick=function(){
+    var v=document.getElementById("shadow-type").value.trim();
+    if(v)gradeShadow(v);};
+  document.getElementById("shadow-prev").onclick=function(){
+    shadowIdx=(shadowIdx-1+shadowList.length)%shadowList.length;showShadow();};
+  document.getElementById("shadow-next").onclick=function(){
+    shadowIdx=(shadowIdx+1)%shadowList.length;showShadow();};
+  document.getElementById("shadow-random").onclick=function(){
+    shadowIdx=Math.floor(Math.random()*shadowList.length);showShadow();};
+  Array.prototype.forEach.call(document.querySelectorAll("#review-filter button"),function(b){
+    b.onclick=function(){reviewFilter=b.dataset.k;
+      Array.prototype.forEach.call(document.querySelectorAll("#review-filter button"),function(x){
+        x.classList.toggle("sel",x===b);});
+      renderReview();};});
+  document.getElementById("export-btn").onclick=exportBackup;
+  document.getElementById("banner-export").onclick=exportBackup;
+  document.getElementById("banner-dismiss").onclick=function(){
+    document.getElementById("backup-banner").classList.remove("show");};
+  document.getElementById("snapshot-btn").onclick=function(){snapshotBackup(false);};
+  var file=document.getElementById("import-file");
+  document.getElementById("import-btn").onclick=function(){file.click();};
+  file.onchange=function(){var f=file.files[0];if(!f)return;
+    f.text().then(function(t){var j=JSON.parse(t);
+      if(!j||j.app!=="english-coach"||!j.state)throw new Error("bad");
+      var keepKey=state.settings.geminiKey;state=j.state;if(keepKey)state.settings.geminiKey=keepKey;save();applySettings();renderStats();renderReview();renderBackupInfo();
+      toast("备份已恢复，复习本和练习记录都回来了");})
+    .catch(function(){toast("这个文件不是本程序的备份，导入失败");});
+    file.value="";};
+  Array.prototype.forEach.call(document.querySelectorAll("#difficulty-seg button"),function(b){
+    b.onclick=function(){state.settings.difficulty=Number(b.dataset.v);save();applySettings();
+      toast("难度已调为"+b.textContent);};});
+  document.getElementById("rate-range").oninput=function(){
+    state.settings.rate=Number(this.value);save();applySettings();};
+  document.getElementById("auto-read").onchange=function(){
+    state.settings.autoRead=this.checked;save();};
+  document.getElementById("voice-select").onchange=function(){
+    state.settings.voiceName=this.value;save();
+    speak("Good morning! How are you today?");};
+  document.getElementById("voice-test").onclick=function(){
+    speak("Good morning! How are you today?");};
+  document.getElementById("key-save").onclick=function(){
+    state.settings.geminiKey=document.getElementById("gemini-key").value.trim();
+    save();applySettings();toast(state.settings.geminiKey?"Key 已保存到浏览器数据库":"Key 已清空");};
+  document.getElementById("key-clear").onclick=function(){
+    state.settings.geminiKey="";save();applySettings();toast("Key 已清除");};
+}
+idbOpen().then(function(d){db=d;return idbGet("kv","state");})
+.then(function(saved){
+  if(saved&&saved.settings)state=saved;
+  bindUI();applySettings();renderStats();renderReview();renderBackupInfo();
+  startScene(SCENES[0]);buildShadowList("all");
+  /* 7 天自动备份：到期就在库里留快照，并提醒导出文件 */
+  if(!state.lastBackupAt){state.lastBackupAt=Date.now();save();renderBackupInfo();}
+  else if(Date.now()-state.lastBackupAt>=WEEK){
+    snapshotBackup(true).then(function(){
+      document.getElementById("backup-banner").classList.add("show");});}
+}).catch(function(){
+  bindUI();applySettings();renderStats();renderReview();renderBackupInfo();
+  startScene(SCENES[0]);buildShadowList("all");
+  toast("浏览器数据库打不开，本次练习记录可能存不下来");});
+</script>
+</body>
+</html>
