@@ -235,6 +235,7 @@ details{margin-top:10px} summary{cursor:pointer;font-weight:700;padding:8px 0;mi
         <button class="btn coral" id="shadow-mic">🎙 跟读一句</button>
       </div>
       <div class="micstate" id="shadow-state" role="status"></div>
+      <p class="hint" id="shadow-diag" style="text-align:center;font-size:.8rem;word-break:break-all"></p>
       <div id="shadow-result" style="margin-top:12px"></div>
       <details>
         <summary>不方便开口？打字对比</summary>
@@ -322,6 +323,7 @@ details{margin-top:10px} summary{cursor:pointer;font-weight:700;padding:8px 0;mi
   </section>
 </div>
 
+<p class="hint" style="text-align:center;padding:8px 0 90px">版本 v2026.12.14-3</p>
 <nav class="tabs"><div class="inner">
   <button data-page="chat" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg>对话</button>
   <button data-page="howsay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7M12 17h.01"/></svg>不会说</button>
@@ -483,7 +485,12 @@ function stopPlaybackForMic(){
   if(homeAudio){try{homeAudio.pause();}catch(e){}homeAudio=null;}
   if("speechSynthesis" in window){try{speechSynthesis.cancel();}catch(e){}}
 }
-function listen(stateEl,btn,onFinal){
+var APP_VERSION="v2026.12.14-3";
+function diag(msg){var d=document.getElementById("shadow-diag");
+  if(d)d.textContent="诊断["+APP_VERSION+"] "+msg;}
+window.addEventListener("error",function(e){
+  diag("页面出错："+(e.message||"未知错误"));});
+function listen(stateEl,btn,onFinal,onFail){
   var Ctor=window.SpeechRecognition||window.webkitSpeechRecognition;
   function show(msg,isErr){stateEl.textContent=msg;stateEl.className="micstate show"+(isErr?" err":"");}
   /* 识别中再点同一按钮 = 主动停止，不重试、不报红 */
@@ -513,6 +520,7 @@ function listen(stateEl,btn,onFinal){
     otherBtns.forEach(function(b){b.disabled=false;});
   }
   function finish(){
+    if(session.hardTimer){clearTimeout(session.hardTimer);session.hardTimer=null;}
     if(session.timer){clearTimeout(session.timer);session.timer=null;}
     if(session.silenceTimer){clearTimeout(session.silenceTimer);session.silenceTimer=null;}
     if(activeMicSession===session)activeMicSession=null;
@@ -525,6 +533,11 @@ function listen(stateEl,btn,onFinal){
     try{onFinal(text);}
     catch(e){show("听到你说的是："+text+"。但对比时出了点问题，再点一次试试。",true);}
   }
+  function fail(reason){
+    finish();
+    if(onFail){try{onFail(reason);return;}catch(e){}}
+    show(reason,true);
+  }
   session.cancel=function(){
     session.cancelled=true;
     if(session.timer){clearTimeout(session.timer);session.timer=null;}
@@ -535,8 +548,7 @@ function listen(stateEl,btn,onFinal){
       try{rec.abort();}catch(e){try{rec.stop();}catch(e2){}}}
     /* 说完点停止：已识别的文本照样打分，不丢弃 */
     if(heard){deliver(heard);return;}
-    finish();
-    show("已停止。再点麦克风就可以重新说。",false);
+    fail("已停止，这次没有听到内容。再点麦克风就可以重新说。");
   };
   var MAX_RETRY=2;
   function attempt(retryCount){
@@ -545,8 +557,20 @@ function listen(stateEl,btn,onFinal){
     var rec=new Ctor();session.rec=rec;activeRec=rec;
     rec.lang="en-US";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
     var finalText="",errorCode="",ended=false;
-    rec.onstart=function(){if(!session.cancelled)
+    rec.onstart=function(){diag("麦克风已打开，等待说话");
+      if(!session.cancelled)
       show("正在听…请说英语，说完停一下就好。",false);};
+    rec.onaudiostart=function(){diag("已开始收音，请说话");};
+    rec.onspeechstart=function(){diag("检测到声音，正在识别…");};
+    rec.onnomatch=function(){diag("识别无匹配结果");};
+    /* 硬超时：iOS 有时 onend 永不触发，15 秒强制收尾出结果，绝不静默 */
+    session.hardTimer=setTimeout(function(){
+      session.hardTimer=null;
+      if(session.cancelled||ended)return;
+      diag("超时强制收尾");
+      try{rec.stop();}catch(e){}
+      setTimeout(function(){if(!ended&&rec.onend)rec.onend();},600);
+    },15000);
     rec.onresult=function(e){
       /* 每次从头拼全部结果，避免 final 重复累加；interim 也保存兜底 */
       var fin="",interim="";
@@ -554,7 +578,7 @@ function listen(stateEl,btn,onFinal){
         if(r.isFinal)fin+=r[0].transcript;else interim+=r[0].transcript;}
       if(fin.trim())finalText=fin;
       var t=(fin+interim).trim();
-      if(t){session.bestText=t;
+      if(t){session.bestText=t;diag("识别到："+t);
         if(!session.cancelled)show("听到："+t,false);
         /* 说完停顿约 2.8 秒就主动收尾，iOS 不自动结束也能出打分 */
         if(session.silenceTimer)clearTimeout(session.silenceTimer);
@@ -565,14 +589,17 @@ function listen(stateEl,btn,onFinal){
               if(!ended&&rec.onend)rec.onend();}}
         },2800);
       }};
-    rec.onerror=function(e){errorCode=(e&&e.error)||"unknown";};
+    rec.onerror=function(e){errorCode=(e&&e.error)||"unknown";
+      diag("识别出错："+errorCode);};
     rec.onend=function(){
       if(ended)return;ended=true;
       if(session.silenceTimer){clearTimeout(session.silenceTimer);session.silenceTimer=null;}
+      if(session.hardTimer){clearTimeout(session.hardTimer);session.hardTimer=null;}
       try{rec.onresult=null;rec.onerror=null;rec.onend=null;rec.onstart=null;}catch(e){}
       if(activeRec===rec)activeRec=null;
       if(session.rec===rec)session.rec=null;
       if(session.cancelled)return;
+      diag("识别结束 error="+(errorCode||"无")+" 文本="+(finalText||session.bestText||"空"));
       /* final 优先，没有 final 用 interim 兜底；有文本就打分，不因 aborted/no-speech 丢弃 */
       var t=finalText.trim()||(session.bestText||"").trim();
       if(t){deliver(t);return;}
@@ -584,10 +611,9 @@ function listen(stateEl,btn,onFinal){
           session.timer=null;attempt(retryCount+1);},500);
         return;
       }
-      finish();
-      if(errorCode)show(MIC_ERRORS[errorCode]||
-        ("识别出错了（"+errorCode+"）。请检查 Siri 是否开启、麦克风权限是否允许，不要同时播放声音；等几秒再点一次，或先打字练习。"),true);
-      else show("没听清，再试一次：点麦克风，靠近一点慢慢说。",true);
+      fail(errorCode?(MIC_ERRORS[errorCode]||
+        ("识别出错了（"+errorCode+"）。请检查 Siri 是否开启、麦克风权限是否允许，不要同时播放声音；等几秒再点一次，或先打字练习。"))
+        :"没听清，再试一次：点麦克风，靠近一点慢慢说。");
     };
     try{rec.start();}
     catch(err){
@@ -600,14 +626,14 @@ function listen(stateEl,btn,onFinal){
         show("正在重新打开麦克风…",false);
         session.timer=setTimeout(function(){
           session.timer=null;attempt(retryCount+1);},500);
-      }else{finish();
-        show("麦克风启动失败。请检查 Siri 是否开启、麦克风权限是否允许，不要同时播放声音；等几秒再点一次，或先打字练习。",true);}
+      }else{fail("麦克风启动失败。请检查 Siri 是否开启、麦克风权限是否允许，不要同时播放声音；等几秒再点一次，或先打字练习。");}
     }
   }
   /* 先停朗读音频/TTS，等音频会话释放再开麦，避免 iOS 冲突 aborted */
   stopPlaybackForMic();
   show("正在打开麦克风…如果弹出授权框，请点「允许」。",false);
-  session.timer=setTimeout(function(){session.timer=null;attempt(0);},300);
+  diag("点击跟读，立即启动识别");
+  attempt(0);
 }
 
 /* ============ Gemini ============ */
@@ -836,7 +862,85 @@ function gradeShadow(spoken){var item=shadowList[shadowIdx];if(!item)return;
   document.getElementById("shadow-result").innerHTML=
     '<div class="score">'+r.score+" 分</div>"+
     '<p style="text-align:center" class="hint">你读的是：<span class="en">'+esc(spoken)+"</span><br>"+praise+"</p>";
+  diag("已评判："+r.score+" 分，听到「"+spoken+"」");
+  var res=document.getElementById("shadow-result");
+  if(res&&res.scrollIntoView)res.scrollIntoView({behavior:"smooth",block:"center"});
   logPractice("shadow",r.score);}
+
+/* 跟读识别失败：结果区必显示原因 + 录音转写兜底（填了 Key 时） */
+function shadowFail(reason){
+  var box=document.getElementById("shadow-result");
+  var hasKey=!!state.settings.geminiKey.trim();
+  box.innerHTML='<div class="feedback"><div>这次没有评判结果：'+esc(reason)+"</div>"+
+    '<div class="row" style="margin-top:10px;justify-content:center">'+
+    '<button class="btn coral small" id="shadow-retry">再读一次</button>'+
+    (hasKey?'<button class="btn small" id="shadow-record">改用录音评判</button>':"")+
+    "</div>"+
+    (hasKey?'<p class="hint" style="text-align:center;margin-top:8px">录音评判：点按钮读一遍，停顿后自动结束，AI 转写后逐词打分。</p>'
+      :'<p class="hint" style="text-align:center;margin-top:8px">在「设置」填 Gemini Key 后，这里还会出现「录音评判」兜底。</p>')+
+    "</div>";
+  document.getElementById("shadow-state").className="micstate";
+  document.getElementById("shadow-retry").onclick=function(){
+    document.getElementById("shadow-mic").click();};
+  var rb=document.getElementById("shadow-record");
+  if(rb)rb.onclick=recordGrade;
+  if(box.scrollIntoView)box.scrollIntoView({behavior:"smooth",block:"center"});
+}
+function recordGrade(){
+  var item=shadowList[shadowIdx];if(!item)return;
+  var box=document.getElementById("shadow-result");
+  if(!navigator.mediaDevices||!window.MediaRecorder){
+    box.innerHTML='<p class="hint" style="text-align:center">这个浏览器不支持录音，请再点「跟读一句」试试。</p>';return;}
+  stopPlaybackForMic();
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    var mime=MediaRecorder.isTypeSupported("audio/mp4")?"audio/mp4":
+      (MediaRecorder.isTypeSupported("audio/webm")?"audio/webm":"");
+    var rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+    var chunks=[];rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data);};
+    box.innerHTML='<div class="feedback" style="text-align:center">正在录音…请读：<span class="en">'+
+      esc(item.en)+'</span><div class="row" style="margin-top:10px;justify-content:center">'+
+      '<button class="btn coral small" id="rec-stop">读完了</button></div></div>';
+    diag("录音评判：录音中");
+    var stopped=false;
+    function stopRec(){if(stopped)return;stopped=true;
+      try{rec.stop();}catch(e){}}
+    document.getElementById("rec-stop").onclick=stopRec;
+    setTimeout(stopRec,12000);
+    rec.onstop=function(){
+      stream.getTracks().forEach(function(t){t.stop();});
+      var blob=new Blob(chunks,{type:rec.mimeType||mime||"audio/mp4"});
+      if(blob.size<1000){shadowFail("录音太短，没录到声音。");return;}
+      box.innerHTML='<p class="hint" style="text-align:center">AI 正在听你的录音评判…</p>';
+      var reader=new FileReader();
+      reader.onload=function(){
+        var b64=String(reader.result).split(",")[1];
+        var mt=(blob.type||"audio/mp4").split(";")[0];
+        fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",{
+          method:"POST",
+          headers:{"Content-Type":"application/json","x-goog-api-key":state.settings.geminiKey.trim()},
+          body:JSON.stringify({contents:[{parts:[
+            {text:'Transcribe exactly the English spoken in this audio. Reply with ONLY a JSON object: {"transcript":"..."} If no speech, transcript is empty.'},
+            {inline_data:{mime_type:mt,data:b64}}]}],
+            generationConfig:{responseMimeType:"application/json",temperature:0}})})
+        .then(function(r){if(!r.ok)throw new Error("AI 接口返回 "+r.status);return r.json();})
+        .then(function(j){
+          var t=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&
+            j.candidates[0].content.parts&&j.candidates[0].content.parts[0]&&
+            j.candidates[0].content.parts[0].text;
+          var transcript=t?(JSON.parse(t).transcript||"").trim():"";
+          diag("录音转写："+(transcript||"空"));
+          if(transcript)gradeShadow(transcript);
+          else shadowFail("录音里没听清英文，靠近一点再读一次。");
+        })
+        .catch(function(err){shadowFail("录音评判失败："+err.message);});
+      };
+      reader.readAsDataURL(blob);
+    };
+    rec.start();
+  }).catch(function(err){
+    shadowFail("录音权限被拒绝（"+(err&&err.name||"unknown")+"）。请允许 Safari 麦克风权限后重试。");
+  });
+}
 
 /* ============ 复习本 ============ */
 var reviewFilter="all";
@@ -943,7 +1047,7 @@ function bindUI(){
   document.getElementById("shadow-listen").onclick=function(){
     if(shadowList[shadowIdx])playShadow(shadowList[shadowIdx]);};
   document.getElementById("shadow-mic").onclick=function(){
-    listen(document.getElementById("shadow-state"),this,gradeShadow);};
+    listen(document.getElementById("shadow-state"),this,gradeShadow,shadowFail);};
   document.getElementById("shadow-type-btn").onclick=function(){
     var v=document.getElementById("shadow-type").value.trim();
     if(v)gradeShadow(v);};
