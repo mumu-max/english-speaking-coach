@@ -476,35 +476,112 @@ var MIC_ERRORS={
  "no-speech":"没听到声音（no-speech）。靠近一点，再点麦克风大声说一次。",
  "audio-capture":"找不到麦克风（audio-capture）。检查耳机或麦克风是否插好，再试一次。",
  "network":"语音识别需要联网（network）。检查网络后再试；也可以先打字练习。",
- "aborted":"录音被中断了（aborted）。再点一次麦克风试试。",
+ "aborted":"麦克风被系统中断了，自动重试后还是没打开。请检查：① iPhone 的 Siri 是否已开启；② Safari 麦克风权限是否允许；③ 不要同时播放朗读或其他声音。等几秒再点一次，或先打字练习。",
  "language-not-supported":"这个浏览器不支持英语识别。可以换 Chrome 打开，或先打字练习。"};
-var activeRec=null;
+var activeRec=null,activeMicSession=null;
+function stopPlaybackForMic(){
+  if(homeAudio){try{homeAudio.pause();}catch(e){}homeAudio=null;}
+  if("speechSynthesis" in window){try{speechSynthesis.cancel();}catch(e){}}
+}
 function listen(stateEl,btn,onFinal){
   var Ctor=window.SpeechRecognition||window.webkitSpeechRecognition;
   function show(msg,isErr){stateEl.textContent=msg;stateEl.className="micstate show"+(isErr?" err":"");}
-  if(activeRec){try{activeRec.stop()}catch(e){}return;}
+  /* 识别中再点同一按钮 = 主动停止，不重试、不报红 */
+  if(activeMicSession){
+    if(btn&&btn===activeMicSession.btn)activeMicSession.cancel();
+    return;
+  }
   if(!Ctor){show("这个浏览器不支持语音识别。建议用 Chrome 或 Safari 打开；现在可以先打字练习，朗读不受影响。",true);return;}
-  show("正在请求麦克风…如果弹出授权框，请点「允许」。",false);
-  var rec=new Ctor();activeRec=rec;
-  rec.lang="en-US";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
-  var finalText="",hadError=false,done=false;
-  if(btn){btn.classList.add("listening");var lb=btn.querySelector("#mic-label");if(lb)lb.textContent="在听…";}
-  rec.onstart=function(){show("正在听…请说英语，说完停一下就好。",false);};
-  rec.onresult=function(e){var interim="";
-    for(var i=e.resultIndex;i<e.results.length;i++){var r=e.results[i];
-      if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;}
-    var t=(finalText+interim).trim();if(t)show("听到："+t,false);};
-  rec.onerror=function(e){hadError=true;
-    show(MIC_ERRORS[e.error]||("识别出错了（"+e.error+"）。再点一次麦克风试试，或先打字练习。"),true);};
-  rec.onend=function(){activeRec=null;
-    if(btn){btn.classList.remove("listening");var lb=btn.querySelector("#mic-label");if(lb)lb.textContent="说话";}
-    if(done)return;done=true;
-    var t=finalText.trim();
-    if(t){stateEl.className="micstate";onFinal(t);}
-    else if(!hadError)show("没听清刚才的话。再点麦克风，靠近一点慢慢说一次。",true);};
-  try{rec.start();}catch(err){activeRec=null;
-    if(btn)btn.classList.remove("listening");
-    show("麦克风启动失败（"+(err&&err.name?err.name:"unknown")+"）。稍等一下再点，或先打字练习。",true);}
+  var session={btn:btn||null,cancelled:false,timer:null,rec:null};
+  activeMicSession=session;
+  var origLabel=null,labelEl=null;
+  if(btn){
+    labelEl=btn.querySelector("#mic-label");
+    origLabel=labelEl?labelEl.textContent:btn.textContent;
+    btn.classList.add("listening");
+    if(labelEl)labelEl.textContent="停止";else btn.textContent="⏹ 停止";
+  }
+  /* 另一个麦克风按钮在识别期间禁用，防重复点击/双实例冲突 */
+  var otherBtns=Array.prototype.filter.call(
+    document.querySelectorAll("#mic-btn,#shadow-mic"),
+    function(b){return b!==btn;});
+  otherBtns.forEach(function(b){b.disabled=true;});
+  function restoreBtn(){
+    if(btn){btn.classList.remove("listening");
+      if(labelEl)labelEl.textContent=origLabel||"说话";
+      else if(origLabel)btn.textContent=origLabel;}
+    otherBtns.forEach(function(b){b.disabled=false;});
+  }
+  function finish(){
+    if(session.timer){clearTimeout(session.timer);session.timer=null;}
+    if(activeMicSession===session)activeMicSession=null;
+    if(activeRec===session.rec)activeRec=null;
+    session.rec=null;restoreBtn();
+  }
+  session.cancel=function(){
+    session.cancelled=true;
+    if(session.timer){clearTimeout(session.timer);session.timer=null;}
+    var rec=session.rec;
+    finish();
+    show("已停止。再点麦克风就可以重新说。",false);
+    if(rec){try{rec.onresult=null;rec.onerror=null;rec.onend=null;rec.onstart=null;}catch(e){}
+      try{rec.abort();}catch(e){try{rec.stop();}catch(e2){}}}
+  };
+  var MAX_RETRY=2;
+  function attempt(retryCount){
+    if(session.cancelled)return;
+    /* 每次新建实例，结束彻底释放（iOS 复用实例易 aborted） */
+    var rec=new Ctor();session.rec=rec;activeRec=rec;
+    rec.lang="en-US";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+    var finalText="",errorCode="",ended=false;
+    rec.onstart=function(){if(!session.cancelled)
+      show("正在听…请说英语，说完停一下就好。",false);};
+    rec.onresult=function(e){var interim="";
+      for(var i=e.resultIndex;i<e.results.length;i++){var r=e.results[i];
+        if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;}
+      var t=(finalText+interim).trim();
+      if(t&&!session.cancelled)show("听到："+t,false);};
+    rec.onerror=function(e){errorCode=(e&&e.error)||"unknown";};
+    rec.onend=function(){
+      if(ended)return;ended=true;
+      try{rec.onresult=null;rec.onerror=null;rec.onend=null;rec.onstart=null;}catch(e){}
+      if(activeRec===rec)activeRec=null;
+      if(session.rec===rec)session.rec=null;
+      if(session.cancelled)return;
+      var t=finalText.trim();
+      if(t){finish();stateEl.className="micstate";onFinal(t);return;}
+      /* aborted 且没听到内容：自动重试，最多 2 次，不报红 */
+      if(errorCode==="aborted"&&retryCount<MAX_RETRY){
+        show("正在重新打开麦克风…",false);
+        stopPlaybackForMic();
+        session.timer=setTimeout(function(){
+          session.timer=null;attempt(retryCount+1);},500);
+        return;
+      }
+      finish();
+      if(errorCode)show(MIC_ERRORS[errorCode]||
+        ("识别出错了（"+errorCode+"）。请检查 Siri 是否开启、麦克风权限是否允许，不要同时播放声音；等几秒再点一次，或先打字练习。"),true);
+      else show("没听清刚才的话。再点麦克风，靠近一点慢慢说一次。",true);
+    };
+    try{rec.start();}
+    catch(err){
+      /* start 抛错（多为上一个实例未释放）按 aborted 处理：重试 */
+      try{rec.onresult=null;rec.onerror=null;rec.onend=null;rec.onstart=null;}catch(e){}
+      if(activeRec===rec)activeRec=null;
+      if(session.rec===rec)session.rec=null;
+      if(session.cancelled)return;
+      if(retryCount<MAX_RETRY){
+        show("正在重新打开麦克风…",false);
+        session.timer=setTimeout(function(){
+          session.timer=null;attempt(retryCount+1);},500);
+      }else{finish();
+        show("麦克风启动失败。请检查 Siri 是否开启、麦克风权限是否允许，不要同时播放声音；等几秒再点一次，或先打字练习。",true);}
+    }
+  }
+  /* 先停朗读音频/TTS，等音频会话释放再开麦，避免 iOS 冲突 aborted */
+  stopPlaybackForMic();
+  show("正在打开麦克风…如果弹出授权框，请点「允许」。",false);
+  session.timer=setTimeout(function(){session.timer=null;attempt(0);},300);
 }
 
 /* ============ Gemini ============ */
@@ -837,7 +914,7 @@ function bindUI(){
   document.getElementById("shadow-listen").onclick=function(){
     if(shadowList[shadowIdx])playShadow(shadowList[shadowIdx]);};
   document.getElementById("shadow-mic").onclick=function(){
-    listen(document.getElementById("shadow-state"),null,gradeShadow);};
+    listen(document.getElementById("shadow-state"),this,gradeShadow);};
   document.getElementById("shadow-type-btn").onclick=function(){
     var v=document.getElementById("shadow-type").value.trim();
     if(v)gradeShadow(v);};
